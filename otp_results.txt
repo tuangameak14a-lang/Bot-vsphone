@@ -1,0 +1,39 @@
+def process_get_otp(cid):
+    if cid not in user_data:
+        return bot.send_message(cid, "⚠️ Ba chưa lấy Mail mà! Nhấn nút 'Lấy Mail Mới' đi.")
+
+    bot.send_chat_action(cid, 'find_location')
+    try:
+        token = user_data[cid]['token']
+        email = user_data[cid]['email']
+        headers = {"Authorization": f"Bearer {token}"}
+        res_msg = requests.get(f"{API_MAIL}/messages", headers=headers).json()
+        
+        if not res_msg['hydra:member']:
+            return bot.send_message(cid, "📭 Hộp thư trống. Đợi 5-10s rồi bấm Quét lại nha!")
+
+        msg_id = res_msg['hydra:member'][0]['id']
+        mail_text = requests.get(f"{API_MAIL}/messages/{msg_id}", headers=headers).json()['text']
+        otp = re.findall(r'\d{6}', mail_text)
+        
+        if otp:
+            ma_otp = otp[0]
+            # --- PHẦN LƯU VÀO MÁY (FILE RIÊNG) ---
+            otp_log_file = "otp_results.txt"
+            now = datetime.now().strftime("%d/%m %H:%M:%S")
+            
+            # Lưu theo định dạng: Email|Mật khẩu|Mã OTP|Thời gian
+            with open(otp_log_file, "a", encoding="utf-8") as f:
+                f.write(f"{email}|{config_pass}|{ma_otp} | {now}\n")
+            
+            msg = (
+                f"🔢 **MÃ OTP CỦA BA:** `{ma_otp}`\n\n"
+                f"📋 **ACC:** `{email}|{config_pass}`\n"
+                f"💾 **Trạng thái:** Đã lưu vào file `otp_results.txt`\n"
+                f"✅ *Copy mã dán vào web là xong!*"
+            )
+            bot.send_message(cid, msg, reply_markup=main_menu(), parse_mode="Markdown")
+        else:
+            bot.send_message(cid, "📩 Thư về rồi mà hụt mã 6 số. Bấm Quét lại thử xem.")
+    except Exception as e:
+        bot.send_message(cid, f"❌ Lỗi: {str(e)}")
